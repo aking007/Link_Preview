@@ -97,3 +97,24 @@ pyinstaller build.spec
 ## 📜 许可证
 
 MIT License - 详见 [LICENSE](LICENSE) 文件
+
+## 💝 支持与感谢
+
+如果你觉得这个工具对你有帮助，欢迎通过以下方式支持开发者：
+
+### 支付宝打赏
+
+![支付宝收款码](https://neeko-copilot.bytedance.net/api/text_to_image?prompt=Alipay%20QR%20code%20payment%20receipt%20with%20blue%20background%20Chinese%20style&image_size=square)
+
+### 感谢
+
+感谢所有使用和支持这个项目的用户！你的支持是我持续开发的动力。
+
+如果项目帮到了你，欢迎：
+- ⭐ 给项目点个 Star
+- 📢 分享给你的朋友
+- 🐛 报告 Bug 或提出建议
+
+---
+
+*Made with ❤️ by aking007*

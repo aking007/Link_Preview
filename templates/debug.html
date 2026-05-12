@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Debug Test</title>
+<style>
+body{font-family:sans-serif;max-width:800px;margin:40px auto;padding:0 20px}
+.box{border:1px solid #ddd;padding:20px;margin:20px 0;border-radius:8px}
+.ok{background:#e8f9e8;border-color:#4caf50}
+.fail{background:#ffeaea;border-color:#f44336}
+h3{margin-top:0}
+</style>
+</head>
+<body>
+<h2>Link快览 - Debug Test</h2>
+
+<div class="box" id="probeBox"><h3>1. Probe API</h3><p id="probeResult">Loading...</p></div>
+<div class="box" id="proxyBox"><h3>2. Media Proxy</h3><p id="proxyResult">Loading...</p></div>
+<div class="box"><h3>3. Image Preview</h3><img id="img" style="max-width:100%;border-radius:8px" /></div>
+
+<script>
+const URL = 'https://jl-wg-chain2.oss-cn-shenzhen.aliyuncs.com/202604301748014192.jpg?x-oss-process=image/resize,w_750';
+const PROXY = '/api/media_proxy?v=2&url=' + encodeURIComponent(URL);
+
+async function run() {
+  // Test 1: probe
+  try {
+    const r = await fetch('/api/probe', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({url: URL})});
+    const d = await r.json();
+    const el = document.getElementById('probeBox');
+    const res = document.getElementById('probeResult');
+    res.innerHTML = '<b>type:</b> ' + d.type + '<br><b>accessible:</b> ' + d.accessible + '<br><b>content_type:</b> ' + d.content_type + '<br><b>size:</b> ' + d.size_str + '<br><b>filename:</b> ' + d.filename + '<br><b>error:</b> ' + (d.error || 'none');
+    el.className = 'box ' + (d.accessible ? 'ok' : 'fail');
+  } catch(e) {
+    document.getElementById('probeResult').textContent = 'FETCH ERROR: ' + e.message;
+    document.getElementById('probeBox').className = 'box fail';
+  }
+
+  // Test 2: media proxy
+  try {
+    const r = await fetch(PROXY);
+    const el = document.getElementById('proxyBox');
+    const res = document.getElementById('proxyResult');
+    res.innerHTML = '<b>status:</b> ' + r.status + '<br><b>content-type:</b> ' + r.headers.get('content-type') + '<br><b>content-disposition:</b> ' + r.headers.get('content-disposition') + '<br><b>content-length:</b> ' + r.headers.get('content-length');
+    el.className = 'box ' + (r.ok ? 'ok' : 'fail');
+  } catch(e) {
+    document.getElementById('proxyResult').textContent = 'FETCH ERROR: ' + e.message;
+    document.getElementById('proxyBox').className = 'box fail';
+  }
+
+  // Test 3: img tag
+  const img = document.getElementById('img');
+  img.onload = () => console.log('IMG OK');
+  img.onerror = () => console.log('IMG ERROR');
+  img.src = PROXY;
+}
+
+run();
+</script>
+</body>
+</html>

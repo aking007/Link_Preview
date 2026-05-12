@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>Test</title></head>
+<body>
+<h3>Test: media proxy</h3>
+<img id="img" style="max-width:600px" />
+<div id="status">Loading...</div>
+<script>
+const url = 'https://jl-wg-chain2.oss-cn-shenzhen.aliyuncs.com/202604301748014192.jpg?x-oss-process=image/resize,w_750';
+const proxyUrl = '/api/media_proxy?v=2&url=' + encodeURIComponent(url);
+
+const img = document.getElementById('img');
+img.onload = () => document.getElementById('status').textContent = 'OK! Image loaded.';
+img.onerror = () => document.getElementById('status').textContent = 'FAILED! Image load error.';
+img.src = proxyUrl;
+</script>
+</body>
+</html>

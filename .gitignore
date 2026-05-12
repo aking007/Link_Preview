@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Virtual environment
+venv/
+.env
+.env.local
+
+# Build artifacts
+build/
+dist/
+*.spec
+*.exe
+*.pkg
+
+# Logs
+*.log
+linkpeek.log
+
+# wxPython DLLs
+wx/
+
+# ffmpeg
+ffmpeg.exe
+
+# OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.bak
+
+# IDE
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws

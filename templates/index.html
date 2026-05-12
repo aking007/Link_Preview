@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>URL 内容预览工具</title>
+<style>
+  :root {
+    --bg: #f0f2f5;
+    --surface: #ffffff;
+    --surface-hover: #f8f9fb;
+    --border: #e4e6eb;
+    --border-hover: #c9cdd5;
+    --text-primary: #1a1d26;
+    --text-secondary: #5f6578;
+    --text-muted: #9ca1b0;
+    --accent: #07C160;
+    --accent-light: #e8f8ef;
+    --accent-dark: #059a4c;
+    --danger: #e24b4a;
+    --danger-light: #fef0f0;
+    --warning: #f0a020;
+    --warning-light: #fef8e8;
+    --info: #3b82f6;
+    --info-light: #e8f0fe;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --radius-xs: 5px;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,.06);
+    --shadow: 0 2px 12px rgba(0,0,0,.08);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,.12);
+    --transition: all .2s cubic-bezier(.4,0,.2,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #d0d3da; border-radius: 10px; }
+  ::-webkit-scrollbar-thumb:hover { background: #b0b5c0; }
+
+  /* 顶栏 */
+  .topbar {
+    background: rgba(255,255,255,.9);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow-sm);
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; color: var(--accent); letter-spacing: -.3px; }
+  .logo svg { width: 24px; height: 24px; filter: drop-shadow(0 1px 2px rgba(7,193,96,.25)); }
+  .topbar-title { color: var(--text-secondary); font-size: 14px; font-weight: 400; padding-left: 14px; border-left: 1.5px solid var(--border); }
+
+  /* 主布局 */
+  .main { display: grid; grid-template-columns: 380px 1fr; height: calc(100vh - 56px); }
+
+  /* 左侧面板 */
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; box-shadow: 2px 0 8px rgba(0,0,0,.03); }
+  .sidebar-header { padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+  .sidebar-title { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px; }
+
+  /* Tab 切换 */
+  .tabs { display: flex; gap: 4px; background: var(--bg); padding: 3px; border-radius: var(--radius-sm); }
+  .tab { flex: 1; padding: 6px 10px; border: none; background: none; border-radius: var(--radius-xs); font-size: 13px; font-weight: 500; cursor: pointer; color: var(--text-muted); transition: var(--transition); font-family: inherit; }
+  .tab:hover { color: var(--text-secondary); background: rgba(255,255,255,.6); }
+  .tab.active { background: var(--surface); color: var(--text-primary); font-weight: 600; box-shadow: var(--shadow-sm); transform: translateY(-.5px); }
+
+  /* 输入区 */
+  .input-area { padding: 14px 20px; border-bottom: 1px solid var(--border); }
+  .url-input-wrap { display: flex; gap: 8px; }
+  .url-input { flex: 1; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 9px 14px; font-size: 13px; outline: none; transition: var(--transition); background: var(--bg); color: var(--text-primary); font-family: inherit; }
+  .url-input:focus { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px rgba(7,193,96,.12); }
+  .url-input::placeholder { color: var(--text-muted); opacity: .8; }
+  .btn { padding: 9px 18px; border: none; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; cursor: pointer; transition: var(--transition); white-space: nowrap; font-family: inherit; letter-spacing: .2px; }
+  .btn-primary { background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%); color: white; box-shadow: 0 2px 8px rgba(7,193,96,.3); }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(7,193,96,.4); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-outline { background: none; border: 1.5px solid var(--border); color: var(--text-secondary); font-weight: 500; }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+
+  /* 批量输入 */
+  .batch-area { display: none; flex-direction: column; gap: 8px; }
+  .batch-area.visible { display: flex; }
+  .batch-textarea { border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 8px 12px; font-size: 12px; font-family: monospace; outline: none; resize: vertical; min-height: 100px; background: var(--bg); color: var(--text-primary); transition: border .15s; }
+  .batch-textarea:focus { border-color: var(--accent); background: var(--surface); }
+  .batch-textarea::placeholder { color: var(--text-muted); }
+  .batch-actions { display: flex; gap: 8px; }
+
+  /* URL 列表 */
+  .url-list { flex: 1; overflow-y: auto; padding: 8px 12px; scroll-behavior: smooth; }
+  .url-item { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: var(--radius-sm); cursor: pointer; border: 1.5px solid transparent; margin-bottom: 3px; transition: var(--transition); background: transparent; }
+  .url-item:hover { background: var(--surface-hover); border-color: var(--border); transform: translateY(-.5px); box-shadow: var(--shadow-sm); }
+  .url-item.active { background: var(--accent-light); border-color: var(--accent); box-shadow: 0 2px 8px rgba(7,193,96,.12); }
+  .url-item .type-icon { width: 38px; height: 38px; border-radius: var(--radius-xs); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; transition: var(--transition); }
+  .url-item.active .type-icon { transform: scale(1.05); }
+  .url-item .item-info { flex: 1; min-width: 0; }
+  .url-item .item-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-primary); line-height: 1.4; }
+  .url-item .item-url { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; font-family: 'SF Mono', 'Fira Code', monospace; }
+  .url-item .item-meta { font-size: 11px; color: var(--text-muted); white-space: nowrap; margin-top: 2px; }
+  .type-badge { font-size: 10px; padding: 1px 6px; border-radius: 3px; font-weight: 500; }
+
+  /* 状态指示 */
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; transition: var(--transition); }
+  .status-ok { background: var(--accent); box-shadow: 0 0 6px rgba(7,193,96,.5); }
+  .status-err { background: var(--danger); box-shadow: 0 0 6px rgba(226,75,74,.5); }
+  .status-loading { background: var(--warning); box-shadow: 0 0 6px rgba(240,160,32,.5); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.4; transform:scale(.8); } }
+
+  /* 删除按钮 */
+  .del-btn { width: 24px; height: 24px; border-radius: 50%; border: none; background: none; color: var(--text-muted); cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; opacity: 0; transition: var(--transition); transform: scale(.8); }
+  .url-item:hover .del-btn { opacity: 1; transform: scale(1); }
+  .del-btn:hover { background: var(--danger-light); color: var(--danger); transform: scale(1.1); }
+
+  /* 空状态 */
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 200px; color: var(--text-muted); gap: 8px; }
+  .empty-state svg { width: 40px; height: 40px; opacity: .4; }
+  .empty-state p { font-size: 13px; }
+
+  /* 右侧预览区 */
+  .preview-pane { display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+  .preview-toolbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; align-items: center; gap: 12px; flex-shrink: 0; box-shadow: var(--shadow-sm); }
+  .preview-url-bar { flex: 1; font-size: 12px; color: var(--text-secondary); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 6px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: 'SF Mono', 'Fira Code', monospace; }
+
+  .preview-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+  .preview-content { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; position: relative; padding: 20px; }
+
+  /* 各类型预览样式 */
+  .preview-image-wrap { max-width: 100%; max-height: 100%; display: flex; align-items: center; justify-content: center; padding: 20px; animation: fadeIn .3s ease; }
+  .preview-image-wrap img { max-width: 100%; max-height: calc(100vh - 200px); object-fit: contain; border-radius: var(--radius); box-shadow: var(--shadow-lg); transition: var(--transition); }
+  .preview-video-wrap { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; gap: 12px; animation: fadeIn .3s ease; }
+  .preview-video-wrap video { max-width: 100%; max-height: calc(100vh - 260px); border-radius: var(--radius); box-shadow: var(--shadow-lg); background: #000; }
+  .preview-audio-wrap { padding: 50px 40px; display: flex; flex-direction: column; align-items: center; gap: 20px; animation: fadeIn .3s ease; }
+  .preview-audio-icon { font-size: 72px; opacity: .5; }
+  .preview-audio-wrap audio { width: 100%; max-width: 520px; border-radius: var(--radius-sm); }
+  .preview-iframe-wrap { width: 100%; height: 100%; }
+  .preview-iframe-wrap iframe { width: 100%; height: 100%; border: none; }
+  .preview-code-wrap { width: 100%; height: 100%; overflow: auto; background: #1e1e2e; border-radius: var(--radius-sm); }
+  .preview-code-wrap pre { padding: 20px; font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace; font-size: 13px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; color: #d4d4d4; }
+
+  /* 视频转码状态条 */
+  .video-status-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    width: 100%;
+    max-width: 620px;
+    flex-wrap: wrap;
+    animation: fadeIn .3s ease;
+  }
+  .video-status-text { flex: 1; min-width: 200px; color: var(--text-secondary); font-weight: 500; }
+  .btn-transcode {
+    padding: 6px 14px;
+    border: none;
+    border-radius: var(--radius-xs);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .btn-transcode-accent {
+    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color: white;
+    box-shadow: 0 2px 6px rgba(7,193,96,.3);
+  }
+  .btn-transcode-accent:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(7,193,96,.4); }
+  .btn-transcode-success { background: #52c41a; color: white; cursor: default; }
+  .btn-save {
+    padding: 6px 14px;
+    border: none;
+    border-radius: var(--radius-xs);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    color: white;
+    box-shadow: 0 2px 6px rgba(59,130,246,.3);
+  }
+  .btn-save:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(59,130,246,.4); }
+  .btn-save:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* 预览工具栏保存按钮 */
+  .preview-toolbar .btn-save { flex-shrink: 0; font-size: 12px; padding: 5px 14px; border-radius: 6px; }
+
+  /* 保存状态提示 */
+  .save-status {
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    animation: fadeIn .3s ease;
+  }
+  .save-status.success { color: var(--accent); font-weight: 500; }
+  .save-status.error { color: var(--danger); font-weight: 500; }
+
+  /* 预览空状态 */
+  .preview-welcome { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); gap: 16px; animation: fadeIn .5s ease; }
+  .preview-welcome .big-icon { font-size: 64px; opacity: .2; filter: grayscale(.5); }
+  .preview-welcome h2 { font-size: 18px; font-weight: 700; color: var(--text-secondary); letter-spacing: -.3px; }
+  .preview-welcome p { font-size: 14px; max-width: 320px; text-align: center; line-height: 1.7; }
+
+  /* 加载状态 */
+  .loading-overlay { position: absolute; inset: 0; background: rgba(255,255,255,.85); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; gap: 14px; }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+  .loading-label { font-size: 13px; color: var(--text-muted); font-weight: 500; }
+  .loading-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 40px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+
+  /* 错误状态 */
+  .error-card { background: var(--danger-light); border: 1px solid #fcc; border-radius: var(--radius); padding: 28px 32px; max-width: 440px; text-align: center; animation: fadeIn .3s ease; }
+  .error-card .err-icon { font-size: 36px; margin-bottom: 12px; }
+  .error-card h3 { font-size: 15px; color: var(--danger); margin-bottom: 8px; font-weight: 600; }
+  .error-card p { font-size: 13px; color: var(--text-secondary); line-height: 1.7; }
+
+  /* 文件信息条 */
+  .info-bar { background: var(--surface); border-top: 1px solid var(--border); padding: 8px 20px; display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--text-secondary); flex-shrink: 0; }
+  .info-tag { display: flex; align-items: center; gap: 4px; }
+  .info-tag span { padding: 1px 7px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+
+  /* 类型颜色 */
+  .type-image { background: #e8f9f0; color: #059a4c; }
+  .type-video { background: #edf3ff; color: #185fa5; }
+  .type-audio { background: #fdf0ff; color: #7c3aed; }
+  .type-pdf { background: #fff2e8; color: #c05c1e; }
+  .type-document { background: #f0e8ff; color: #7c3aed; }
+  .type-text, .type-code { background: #f4f4f6; color: #444; }
+  .type-webpage { background: #e8f4ff; color: #1a6fb0; }
+  .type-archive { background: #fff8e6; color: #b06a00; }
+  .type-unknown { background: #f4f4f6; color: #666; }
+
+  /* 图标背景 */
+  .icon-bg-image    { background: linear-gradient(135deg, #e8f8ef, #d0f0dd); }
+  .icon-bg-video    { background: linear-gradient(135deg, #e8f0fe, #d0e4fd); }
+  .icon-bg-audio    { background: linear-gradient(135deg, #f3e8fe, #e8d8fd); }
+  .icon-bg-pdf      { background: linear-gradient(135deg, #fff0e8, #ffe4d0); }
+  .icon-bg-document { background: linear-gradient(135deg, #ede8fe, #ddd8fd); }
+  .icon-bg-text, .icon-bg-code    { background: linear-gradient(135deg, #f4f4f6, #e8e8ec); }
+  .icon-bg-webpage { background: linear-gradient(135deg, #e8f4fe, #d0e8fd); }
+  .icon-bg-archive { background: linear-gradient(135deg, #fff8e6, #f0ecd0); }
+  .icon-bg-unknown { background: linear-gradient(135deg, #f4f4f6, #e8e8ec); }
+
+  /* 拖拽提示 */
+  .drag-overlay { position: fixed; inset: 0; background: rgba(7,193,96,.12); border: 3px dashed var(--accent); z-index: 999; display: none; align-items: center; justify-content: center; font-size: 18px; color: var(--accent); font-weight: 500; }
+  .drag-overlay.visible { display: flex; }
+
+  /* 响应式 */
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .sidebar { height: auto; max-height: 45vh; }
+  }
+</style>
+</head>
+<body>
+
+<div class="drag-overlay" id="dragOverlay">松开鼠标，添加 URL 文件</div>
+
+<!-- 顶栏 -->
+<div class="topbar">
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <circle cx="11" cy="11" r="8"/>
+      <path d="m21 21-4.35-4.35"/>
+      <path d="M11 8v6M8 11h6"/>
+    </svg>
+    <span>Previewer</span>
+  </div>
+  <span class="topbar-title">URL 内容预览工具</span>
+  <div style="flex:1"></div>
+  <button class="btn btn-outline" onclick="clearAll()" style="font-size:12px;padding:6px 14px;border-radius:6px">清空列表</button>
+</div>
+
+<!-- 主体 -->
+<div class="main">
+  <!-- 左侧 -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-title">URL 列表</div>
+      <div class="tabs">
+        <button class="tab active" id="tab-single" onclick="switchTab('single')">单个添加</button>
+        <button class="tab" id="tab-batch" onclick="switchTab('batch')">批量添加</button>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <!-- 单个输入 -->
+      <div id="single-input">
+        <div class="url-input-wrap">
+          <input type="text" class="url-input" id="urlInput" placeholder="输入或粘贴 URL..." 
+            onkeydown="if(event.key==='Enter') addSingle()">
+          <button class="btn btn-primary" id="addBtn" onclick="addSingle()">添加</button>
+        </div>
+      </div>
+
+      <!-- 批量输入 -->
+      <div class="batch-area" id="batch-input">
+        <textarea class="batch-textarea" id="batchInput" placeholder="每行一个 URL，例如：&#10;https://example.com/image.jpg&#10;https://example.com/video.mp4&#10;https://example.com/doc.pdf"></textarea>
+        <div class="batch-actions">
+          <button class="btn btn-primary" style="flex:1" onclick="addBatch()">批量探测并添加</button>
+          <button class="btn btn-outline" onclick="document.getElementById('batchInput').value=''">清空</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- URL 列表 -->
+    <div class="url-list" id="urlList"></div>
+  </div>
+
+  <!-- 右侧预览区 -->
+  <div class="preview-pane">
+    <div class="preview-toolbar">
+      <div class="preview-url-bar" id="previewUrlBar">— 请选择左侧列表中的 URL —</div>
+      <span id="saveStatus" class="save-status" style="display:none"></span>
+      <button id="btnSave" onclick="requestSave()" class="btn-save" style="display:none">💾 保存到本地</button>
+    </div>
+
+    <div class="preview-body">
+      <div class="preview-content" id="previewContent">
+        <div class="preview-welcome">
+          <div class="big-icon">🔍</div>
+          <h2>选择 URL 开始预览</h2>
+          <p>从左侧列表选择一个 URL，工具会自动识别内容类型并展示预览</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-bar" id="infoBar" style="display:none">
+      <div class="info-tag">
+        <span id="infoType" class="type-unknown">—</span>
+      </div>
+      <div class="info-tag">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        <span id="infoMime">—</span>
+      </div>
+      <div class="info-tag">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17,8 12,3 7,8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span id="infoSize">—</span>
+      </div>
+      <div class="info-tag" id="infoFilenameWrap" style="display:none">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span id="infoFilename">—</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TYPE_ICONS = {
+  image:    { emoji: '🖼️',  label: '图片',     cls: 'type-image',    bg: 'icon-bg-image' },
+  video:    { emoji: '🎬',  label: '视频',     cls: 'type-video',    bg: 'icon-bg-video' },
+  audio:    { emoji: '🎵',  label: '音频',     cls: 'type-audio',    bg: 'icon-bg-audio' },
+  pdf:      { emoji: '📄',  label: 'PDF',      cls: 'type-pdf',      bg: 'icon-bg-pdf' },
+  document: { emoji: '📃',  label: '文档',     cls: 'type-document', bg: 'icon-bg-document' },
+  text:     { emoji: '📝',  label: '文本',     cls: 'type-text',     bg: 'icon-bg-text' },
+  code:     { emoji: '💻',  label: '代码',     cls: 'type-code',     bg: 'icon-bg-code' },
+  webpage:  { emoji: '🌐',  label: '网页',     cls: 'type-webpage',  bg: 'icon-bg-webpage' },
+  archive:  { emoji: '📦',  label: '压缩包',   cls: 'type-archive',  bg: 'icon-bg-archive' },
+  unknown:  { emoji: '❓',  label: '未知',     cls: 'type-unknown',  bg: 'icon-bg-unknown' },
+};
+
+let urlItems = [];    // [{url, type, content_type, size_str, filename, accessible, error, id}]
+let currentId = null;
+let idCounter = 0;
+
+// 通过代理获取媒体 URL（解决 OSS 强制下载和跨域问题）
+// 仅用于图片/PDF 等小文件；视频和音频直接用原始 URL（支持 Range 边下边播）
+function mediaUrl(originalUrl) {
+  return '/api/media_proxy?v=2&url=' + encodeURIComponent(originalUrl);
+}
+
+// 视频加载 metadata 后检查是否真的能播放
+function checkVideoPlayable(videoEl, originalUrl) {
+  var statusText = document.getElementById('videoStatusText');
+  var btn = document.getElementById('btnTranscode');
+
+  // videoWidth/videoHeight 为 0 说明视频轨道没有解码成功（如 HEVC 无解码器），自动触发转码
+  if (videoEl.videoWidth === 0 && videoEl.videoHeight === 0) {
+    if (statusText) statusText.textContent = '⚠️ 检测到无法解码的视频编码，正在自动转码（HEVC→H.264）...';
+    startTranscode(originalUrl);
+  } else {
+    if (statusText) statusText.textContent = '正在播放 ' + videoEl.videoWidth + '×' + videoEl.videoHeight;
+  }
+}
+
+// 提交转码任务，轮询等待完成后播放
+async function startTranscode(url) {
+  var btn = document.getElementById('btnTranscode');
+  var statusText = document.getElementById('videoStatusText');
+  if (!statusText) return;
+
+  if (btn) { btn.disabled = true; btn.style.display = 'inline-flex'; }
+  statusText.textContent = '正在提交转码任务...';
+
+  try {
+    // 提交转码
+    var res = await fetch('/api/transcode', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({url: url})
+    });
+    var data = await res.json();
+
+    if (data.error) {
+      statusText.textContent = '转码失败: ' + data.error;
+      if (btn) { btn.textContent = '🔄 重试转码'; btn.disabled = false; }
+      return;
+    }
+
+    var jobId = data.job_id;
+
+    if (data.status === 'ready') {
+      // 已有转码文件，直接播放
+      playTranscoded(jobId, url);
+      return;
+    }
+
+    // 轮询转码状态
+    statusText.textContent = '正在转码（HEVC→H.264）...';
+    if (btn) btn.textContent = '⏳ 转码中...';
+    pollTranscode(jobId, url, statusText, btn);
+
+  } catch(e) {
+    statusText.textContent = '转码请求失败: ' + e;
+    if (btn) { btn.textContent = '🔄 重试转码'; btn.disabled = false; }
+  }
+}
+
+function pollTranscode(jobId, url, statusText, btn) {
+  var pollInterval = setInterval(async function() {
+    try {
+      var res = await fetch('/api/transcode_status?job_id=' + jobId);
+      var data = await res.json();
+
+      if (data.status === 'ready') {
+        clearInterval(pollInterval);
+        playTranscoded(jobId, url);
+      } else if (data.status === 'error') {
+        clearInterval(pollInterval);
+        statusText.textContent = '转码失败: ' + (data.error || '未知错误');
+        if (btn) { btn.textContent = '🔄 重试转码'; btn.disabled = false; }
+      } else {
+        // 还在转码
+        var elapsed = Math.round((Date.now() - window._transcodeStart) / 1000);
+        statusText.textContent = '正在转码... 已用时 ' + elapsed + ' 秒';
+      }
+    } catch(e) {
+      // 忽略轮询错误，继续
+    }
+  }, 2000);
+  window._transcodeStart = Date.now();
+}
+
+function playTranscoded(jobId, originalUrl) {
+  var vplayer = document.getElementById('videoPlayer');
+  var statusText = document.getElementById('videoStatusText');
+  var btn = document.getElementById('btnTranscode');
+  var videoUrl = '/api/transcode_result?job_id=' + jobId;
+
+  // 记录转码 job_id，保存时优先用转码后的数据
+  window._currentTranscodeJobId = jobId;
+  showSaveBtn(false);
+
+  if (vplayer) {
+    vplayer.innerHTML = '<source src="' + videoUrl + '" type="video/mp4">';
+    vplayer.load();
+    vplayer.play().catch(function(){});
+  }
+  if (statusText) statusText.textContent = '正在播放（已转码 H.264）';
+  if (btn) {
+    btn.textContent = '✅ 已转码';
+    btn.disabled = true;
+    btn.className = 'btn-transcode btn-transcode-success';
+  }
+}
+
+// 请求保存文件（通过系统对话框选择保存位置）
+async function requestSave() {
+  var btnSave = document.getElementById('btnSave');
+  var saveStatus = document.getElementById('saveStatus');
+  var statusText = document.getElementById('videoStatusText');
+  if (btnSave) { btnSave.disabled = true; btnSave.textContent = '⏳ 准备中...'; }
+  if (saveStatus) { saveStatus.style.display = ''; saveStatus.className = 'save-status'; saveStatus.textContent = '正在准备保存...'; }
+
+  var postData = {};
+
+  // 如果有转码后的视频，优先保存转码版本
+  if (window._currentTranscodeJobId) {
+    postData = { job_id: window._currentTranscodeJobId, type: 'video' };
+  } else if (window._currentItem) {
+    // 通用模式：通过 URL 下载保存
+    var item = window._currentItem;
+    postData = {
+      url: item.url,
+      filename: item.filename || '',
+      type: item.type || ''
+    };
+  } else {
+    restoreSaveBtn();
+    return;
+  }
+
+  try {
+    var res = await fetch('/api/request_save', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(postData)
+    });
+    var data = await res.json();
+    if (data.error) {
+      showSaveError('保存失败: ' + data.error);
+      return;
+    }
+
+    var requestId = data.request_id;
+    // 轮询等待
+    var pollInterval = setInterval(async function() {
+      try {
+        var res2 = await fetch('/api/save_status?request_id=' + requestId);
+        var status2 = await res2.json();
+
+        if (status2.status === 'downloading') {
+          if (btnSave) btnSave.textContent = '⏳ 下载中...';
+          if (saveStatus) saveStatus.textContent = '正在下载文件...';
+        } else if (status2.status === 'completed') {
+          clearInterval(pollInterval);
+          var shortPath = status2.path;
+          if (shortPath && shortPath.length > 50) {
+            shortPath = '...' + shortPath.slice(-47);
+          }
+          if (statusText) statusText.textContent = '已保存到: ' + shortPath;
+          if (btnSave) { btnSave.textContent = '✅ 已保存'; btnSave.disabled = true; }
+          if (saveStatus) { saveStatus.className = 'save-status success'; saveStatus.textContent = '✅ 已保存到 ' + shortPath; }
+          // 3秒后恢复按钮
+          setTimeout(function() {
+            restoreSaveBtn();
+            if (statusText && statusText.textContent.startsWith('已保存到:')) {
+              statusText.textContent = statusText.textContent.replace('已保存到:', '上次保存:');
+            }
+          }, 3000);
+          try { await fetch('/api/cleanup_save?request_id=' + requestId); } catch(e) {}
+        } else if (status2.status === 'cancelled') {
+          clearInterval(pollInterval);
+          showSaveError('保存已取消');
+        }
+        // pending/processing 状态继续等待
+      } catch(e) {}
+    }, 500);
+  } catch(e) {
+    showSaveError('请求失败: ' + e);
+  }
+}
+
+// 恢复保存按钮到初始状态
+function restoreSaveBtn() {
+  var btnSave = document.getElementById('btnSave');
+  var saveStatus = document.getElementById('saveStatus');
+  if (btnSave) { btnSave.disabled = false; btnSave.textContent = '💾 保存到本地'; }
+  if (saveStatus) { saveStatus.style.display = 'none'; saveStatus.textContent = ''; saveStatus.className = 'save-status'; }
+}
+
+// 显示保存错误
+function showSaveError(msg) {
+  var btnSave = document.getElementById('btnSave');
+  var saveStatus = document.getElementById('saveStatus');
+  if (btnSave) { btnSave.disabled = false; btnSave.textContent = '💾 保存到本地'; }
+  if (saveStatus) { saveStatus.style.display = ''; saveStatus.className = 'save-status error'; saveStatus.textContent = '❌ ' + msg; }
+  // 5秒后自动清除错误提示
+  setTimeout(function() {
+    if (saveStatus && saveStatus.classList.contains('error')) {
+      saveStatus.style.display = 'none';
+    }
+  }, 5000);
+}
+
+// 工具栏保存按钮显示/隐藏
+function showSaveBtn(disabled) {
+  var btn = document.getElementById('btnSave');
+  if (btn) { btn.style.display = 'inline-flex'; btn.disabled = !!disabled; btn.textContent = '💾 保存到本地'; }
+}
+function hideSaveBtn() {
+  var btn = document.getElementById('btnSave');
+  if (btn) { btn.style.display = 'none'; }
+}
+
+function onVideoError(videoEl, originalUrl) {
+  var statusText = document.getElementById('videoStatusText');
+  if (statusText) statusText.textContent = '直接播放失败，请点击"转码播放"';
+}
+
+// Tab 切换
+function switchTab(tab) {
+  document.getElementById('tab-single').classList.toggle('active', tab === 'single');
+  document.getElementById('tab-batch').classList.toggle('active', tab === 'batch');
+  document.getElementById('single-input').style.display = tab === 'single' ? 'flex' : 'none';
+  document.getElementById('batch-input').style.display = tab === 'batch' ? 'flex' : 'none';
+}
+
+// 添加单个
+async function addSingle() {
+  const inp = document.getElementById('urlInput');
+  const url = inp.value.trim();
+  if (!url) return;
+  inp.value = '';
+  inp.disabled = true;
+  document.getElementById('addBtn').disabled = true;
+
+  const id = ++idCounter;
+  const placeholder = { id, url, type: 'unknown', content_type: '', size_str: '', filename: '', accessible: false, error: '', loading: true };
+  urlItems.push(placeholder);
+  renderList();
+  selectItem(id);
+
+  try {
+    const res = await fetch('/api/probe', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({url}) });
+    if (!res.ok) {
+      throw new Error('探测接口返回 ' + res.status);
+    }
+    const data = await res.json();
+    const idx = urlItems.findIndex(x => x.id === id);
+    if (idx !== -1) { urlItems[idx] = { ...data, id, loading: false }; }
+  } catch(e) {
+    const idx = urlItems.findIndex(x => x.id === id);
+    if (idx !== -1) { urlItems[idx].loading = false; urlItems[idx].error = String(e); }
+    // 详细错误输出到页面标题，方便调试
+    document.title = 'ERR: ' + String(e);
+  }
+
+  inp.disabled = false;
+  document.getElementById('addBtn').disabled = false;
+  renderList();
+  if (currentId === id) renderPreview(urlItems.find(x => x.id === id));
+}
+
+// 批量添加（分批并发 probe，每批 BATCH_SIZE 个，不阻塞 UI）
+const BATCH_SIZE = 15;
+async function addBatch() {
+  const textarea = document.getElementById('batchInput');
+  const lines = textarea.value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!lines.length) return;
+  textarea.disabled = true;
+  textarea.value = '';
+
+  // 1. 所有 URL 先以 loading 状态加入列表，立即渲染
+  const ids = [];
+  for (const url of lines) {
+    const id = ++idCounter;
+    ids.push(id);
+    urlItems.push({ id, url, type: 'unknown', content_type: '', size_str: '', filename: '', accessible: false, error: '', loading: true });
+  }
+  renderList();
+  if (!currentId && urlItems.length > 0) selectItem(urlItems[0].id);
+
+  // 2. 分批并发 probe
+  for (let start = 0; start < lines.length; start += BATCH_SIZE) {
+    const batchUrls = lines.slice(start, start + BATCH_SIZE);
+    const batchIds  = ids.slice(start, start + BATCH_SIZE);
+    try {
+      const res = await fetch('/api/probe_batch', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({urls: batchUrls})
+      });
+      const results = await res.json();
+      results.forEach((data, i) => {
+        const idx = urlItems.findIndex(x => x.id === batchIds[i]);
+        if (idx !== -1) urlItems[idx] = { ...data, id: batchIds[i], loading: false };
+      });
+    } catch(e) {
+      // 本批失败：标记为 error，不影响其他批
+      batchIds.forEach(bid => {
+        const idx = urlItems.findIndex(x => x.id === bid);
+        if (idx !== -1) { urlItems[idx].loading = false; urlItems[idx].error = String(e); }
+      });
+    }
+    // 每批完成后只增量刷新本批 item，避免整个列表闪烁
+    renderList(batchIds);
+  }
+
+  textarea.disabled = false;
+}
+
+// 清空
+function clearAll() {
+  urlItems = [];
+  currentId = null;
+  renderList();
+  showWelcome();
+}
+
+// 删除单个
+function deleteItem(id, e) {
+  e.stopPropagation();
+  urlItems = urlItems.filter(x => x.id !== id);
+  if (currentId === id) {
+    currentId = null;
+    if (urlItems.length) selectItem(urlItems[0].id);
+    else showWelcome();
+  }
+  renderList();
+}
+
+// 选中
+function selectItem(id) {
+  currentId = id;
+  renderList();
+  const item = urlItems.find(x => x.id === id);
+  if (item) {
+    // 切换 item 时清空旧的转码 job_id（非视频类型不应保留）
+    if (item.type !== 'video') {
+      window._currentTranscodeJobId = null;
+    }
+    renderPreview(item);
+  }
+}
+
+// 生成单个 item 的 HTML
+function renderItemHtml(item) {
+  const t = TYPE_ICONS[item.type] || TYPE_ICONS.unknown;
+  const name = item.filename || decodeShortUrl(item.url);
+  const active = item.id === currentId ? 'active' : '';
+  const statusCls = item.loading ? 'status-loading' : (item.accessible ? 'status-ok' : 'status-err');
+  const metaStr = [item.size_str, item.content_type ? item.content_type.split(';')[0] : ''].filter(Boolean).join(' · ');
+  return `<div class="type-icon ${t.bg}">${t.emoji}</div>
+      <div class="item-info">
+        <div class="item-name">${escHtml(name)}</div>
+        <div class="item-url">${escHtml(item.url)}</div>
+        ${metaStr ? `<div class="item-meta">${escHtml(metaStr)}</div>` : ''}
+      </div>
+      <div class="status-dot ${statusCls}"></div>
+      <button class="del-btn" onclick="deleteItem(${item.id}, event)" title="移除">×</button>`;
+}
+
+// 渲染列表
+// updatedIds: 可选，只更新这些 id 对应的 DOM；不传则全量重建
+function renderList(updatedIds) {
+  const list = document.getElementById('urlList');
+  if (!urlItems.length) {
+    list.innerHTML = `<div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+      </svg>
+      <p>还没有 URL，请在上方添加</p>
+    </div>`;
+    return;
+  }
+
+  if (!updatedIds) {
+    // 全量重建
+    list.innerHTML = urlItems.map(item => {
+      const active = item.id === currentId ? 'active' : '';
+      return `<div class="url-item ${active}" onclick="selectItem(${item.id})">${renderItemHtml(item)}</div>`;
+    }).join('');
+  } else {
+    // 增量更新：只刷新指定 id 的 DOM，避免整个列表闪烁
+    const idSet = new Set(updatedIds);
+    urlItems.forEach(item => {
+      if (!idSet.has(item.id)) return;
+      const el = list.querySelector(`.url-item[onclick="selectItem(${item.id})"]`);
+      if (el) {
+        const active = item.id === currentId ? 'active' : '';
+        el.className = `url-item ${active}`;
+        el.innerHTML = renderItemHtml(item);
+      }
+    });
+  }
+}
+
+// 渲染预览
+function renderPreview(item) {
+  if (!item) return;
+  const content = document.getElementById('previewContent');
+  const urlBar = document.getElementById('previewUrlBar');
+  const infoBar = document.getElementById('infoBar');
+  urlBar.textContent = item.url;
+  urlBar.title = item.url;
+
+  const t = TYPE_ICONS[item.type] || TYPE_ICONS.unknown;
+  document.getElementById('infoType').textContent = t.label;
+  document.getElementById('infoType').className = t.cls;
+  document.getElementById('infoMime').textContent = item.content_type ? item.content_type.split(';')[0] : '未知';
+  document.getElementById('infoSize').textContent = item.size_str || '未知大小';
+  const fnWrap = document.getElementById('infoFilenameWrap');
+  if (item.filename) { fnWrap.style.display = ''; document.getElementById('infoFilename').textContent = item.filename; }
+  else { fnWrap.style.display = 'none'; }
+  infoBar.style.display = '';
+
+  if (item.loading) {
+    content.innerHTML = '<div class="loading-wrap" style="position:relative;background:none"><div class="spinner"></div><span class="loading-label">正在检测...</span></div>';
+    hideSaveBtn();
+    return;
+  }
+
+  if (item.error && !item.accessible) {
+    content.innerHTML = `<div class="error-card"><div class="err-icon">⚠️</div><h3>无法访问此 URL</h3><p>${escHtml(item.error || '请求失败')}</p></div>`;
+    hideSaveBtn();
+    return;
+  }
+
+  // 记录当前 item 信息，供保存功能使用
+  window._currentItem = item;
+
+  // 切换文件时清除上次的保存状态提示
+  restoreSaveBtn();
+
+  // 对非 loading、非 error 状态的 item 都显示保存按钮
+  // （即使 accessible 为 false，也可能是 HEAD 请求被拒绝但 GET 可用的场景，如 OSS 防盗链）
+  showSaveBtn(false);
+
+  switch(item.type) {
+    case 'image':
+      content.innerHTML = `<div class="preview-image-wrap"><img src="${mediaUrl(item.url)}" alt="预览" onerror="this.parentElement.innerHTML='<div class=error-card><div class=err-icon>🖼️</div><h3>图片加载失败</h3><p>可能受到防盗链保护或链接已失效</p></div>'" /></div>`;
+      break;
+    case 'video':
+      var videoUrl = item.url;
+      var videoHtml = '<div class="preview-video-wrap" id="videoWrap">' +
+        '<video controls autoplay playsinline preload="auto" id="videoPlayer" style="max-width:100%;max-height:calc(100vh - 280px);border-radius:var(--radius);box-shadow:var(--shadow-lg)" onloadedmetadata="checkVideoPlayable(this, \'' + escAttr(videoUrl) + '\')">' +
+        '<source src="' + escAttr(videoUrl) + '" type="' + escAttr(item.content_type||'video/mp4') + '">' +
+        '</video>' +
+        '<div class="video-status-bar">' +
+        '<span id="videoStatusText" class="video-status-text">正在加载视频...</span>' +
+        '<button id="btnTranscode" onclick="startTranscode(\'' + escAttr(videoUrl) + '\')" class="btn-transcode btn-transcode-accent" style="display:none">🔄 转码播放</button>' +
+        '<span style="font-size:11px;color:var(--text-muted)">' + escHtml(item.content_type||'') + ' ' + (item.size_str||'') + '</span>' +
+        '</div></div>';
+      content.innerHTML = videoHtml;
+      break;
+    case 'audio':
+      content.innerHTML = `<div class="preview-audio-wrap"><div class="preview-audio-icon">🎵</div><div style="font-size:14px;font-weight:500;margin-bottom:4px">${escHtml(item.filename || '音频文件')}</div><div style="font-size:12px;color:var(--text-muted);margin-bottom:16px">${escHtml(item.content_type||'')}</div><audio controls style="width:100%;max-width:500px"><source src="${escAttr(item.url)}" type="${escAttr(item.content_type||'audio/mpeg')}"></audio></div>`;
+      break;
+    case 'pdf':
+      content.innerHTML = `<div class="preview-iframe-wrap"><iframe src="${mediaUrl(item.url)}" title="PDF 预览"></iframe></div>`;
+      break;
+    case 'document':
+      // Word/Excel/PPT 通过 Office Online 或提示下载
+      const officeUrl = 'https://view.officeapps.live.com/op/view.aspx?src=' + encodeURIComponent(item.url);
+      content.innerHTML = `
+        <div style="width:100%;height:100%;display:flex;flex-direction:column;">
+          <div style="padding:8px 16px;background:var(--info-light);border-bottom:1px solid #b8d4ff;font-size:12px;color:#185fa5;display:flex;align-items:center;gap:8px;flex-shrink:0">
+            <span>📃</span><span>通过 Office Online 预览，大文件可能加载较慢。</span>
+            <a href="${escAttr(item.url)}" target="_blank" style="margin-left:auto;color:var(--info);text-decoration:none;font-weight:500;white-space:nowrap">直接下载 →</a>
+          </div>
+          <iframe class="preview-iframe-wrap" src="${escAttr(officeUrl)}" title="文档预览" style="flex:1;border:none"></iframe>
+        </div>`;
+      break;
+    case 'text':
+    case 'code':
+      content.innerHTML = '<div class="loading-wrap" style="position:relative;background:none"><div class="spinner"></div><span class="loading-label">正在加载内容...</span></div>';
+      loadTextPreview(item.url, item.type, content);
+      break;
+    case 'archive':
+      content.innerHTML = `
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:16px;">
+          <div style="font-size:64px;opacity:.5">📦</div>
+          <div style="font-size:16px;font-weight:500;color:var(--text-primary)">${escHtml(item.filename || '压缩文件')}</div>
+          <div style="font-size:13px;color:var(--text-secondary)">${escHtml(item.size_str || '')} · ${escHtml(item.content_type ? item.content_type.split(';')[0] : '压缩包')}</div>
+          <a href="${escAttr(item.url)}" target="_blank" rel="noopener"
+            style="display:inline-flex;align-items:center;gap:6px;padding:10px 24px;background:var(--accent);color:white;border-radius:8px;text-decoration:none;font-size:14px;font-weight:500;margin-top:8px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            下载文件
+          </a>
+        </div>`;
+      break;
+    case 'webpage':
+    case 'unknown':
+    default:
+      // 尝试 iframe，同时提供外部打开入口
+      content.innerHTML = `
+        <div style="width:100%;height:100%;display:flex;flex-direction:column;">
+          <div style="padding:8px 16px;background:var(--warning-light);border-bottom:1px solid #ffe0a0;font-size:12px;color:#b06a00;display:flex;align-items:center;gap:8px;flex-shrink:0">
+            <span>⚠️</span><span>网页预览受浏览器同源策略限制，部分页面可能无法嵌入。</span>
+            <a href="${escAttr(item.url)}" target="_blank" style="margin-left:auto;color:var(--info);text-decoration:none;font-weight:500;white-space:nowrap">在新标签页打开 →</a>
+          </div>
+          <iframe class="preview-iframe-wrap" src="${escAttr(item.url)}" title="网页预览" style="flex:1;border:none" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+        </div>`;
+      break;
+  }
+}
+
+async function loadTextPreview(url, type, container) {
+  try {
+    const res = await fetch('/api/proxy?url=' + encodeURIComponent(url));
+    if (!res.ok) throw new Error(await res.text());
+    const text = await res.text();
+    const escaped = escHtml(text.slice(0, 200000));
+    container.innerHTML = `<div class="preview-code-wrap" style="width:100%;height:100%;overflow:auto"><pre style="padding:20px;font-family:Consolas,'Fira Code',monospace;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-all">${escaped}</pre></div>`;
+  } catch(e) {
+    container.innerHTML = `<div class="error-card"><div class="err-icon">📝</div><h3>文本加载失败</h3><p>${escHtml(String(e))}</p></div>`;
+  }
+}
+
+function showWelcome() {
+  document.getElementById('previewContent').innerHTML = `<div class="preview-welcome"><div class="big-icon">🔍</div><h2>选择 URL 开始预览</h2><p>从左侧列表选择一个 URL，工具会自动识别内容类型并展示预览</p></div>`;
+  document.getElementById('previewUrlBar').textContent = '— 请选择左侧列表中的 URL —';
+  document.getElementById('infoBar').style.display = 'none';
+  hideSaveBtn();
+  restoreSaveBtn();
+  window._currentItem = null;
+  window._currentTranscodeJobId = null;
+}
+
+function decodeShortUrl(url) {
+  try {
+    const u = new URL(url);
+    const name = u.pathname.split('/').filter(Boolean).pop();
+    return name ? decodeURIComponent(name) : u.hostname;
+  } catch { return url; }
+}
+
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function escAttr(s) { return String(s).replace(/"/g,'&quot;'); }
+
+// 页面加载时渲染空状态
+window.addEventListener('DOMContentLoaded', () => {
+  renderList();
+});
+
+// 键盘快捷键
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const idx = urlItems.findIndex(x => x.id === currentId);
+    if (idx === -1) return;
+    const next = e.key === 'ArrowDown' ? Math.min(idx+1, urlItems.length-1) : Math.max(idx-1, 0);
+    selectItem(urlItems[next].id);
+    e.preventDefault();
+  }
+});
+
+// 粘贴检测（在输入框外粘贴时自动填充）
+document.addEventListener('paste', e => {
+  if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+  const text = e.clipboardData.getData('text').trim();
+  if (text.startsWith('http://') || text.startsWith('https://')) {
+    document.getElementById('urlInput').value = text;
+    document.getElementById('urlInput').focus();
+  }
+});
+</script>
+</body>
+</html>

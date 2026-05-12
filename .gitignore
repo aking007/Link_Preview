@@ -12,9 +12,7 @@ venv/
 
 # Build artifacts
 build/
-dist/
 *.spec
-*.exe
 *.pkg
 
 # Logs

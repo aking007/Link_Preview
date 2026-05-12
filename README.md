@@ -104,7 +104,15 @@ MIT License - 详见 [LICENSE](LICENSE) 文件
 
 ### 支付宝打赏
 
-![支付宝收款码](https://neeko-copilot.bytedance.net/api/text_to_image?prompt=Alipay%20QR%20code%20payment%20receipt%20with%20blue%20background%20Chinese%20style&image_size=square)
+如果你觉得这个工具对你有帮助，欢迎扫码打赏支持开发者！
+
+![支付宝收款码](https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Alipay%20payment%20QR%20code%20with%20blue%20background%20Chinese%20style%20clean%20design&image_size=square)
+
+### 微信打赏
+
+微信用户可以扫码支持：
+
+![微信收款码](https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=WeChat%20payment%20QR%20code%20with%20green%20background%20Chinese%20style%20clean%20design&image_size=square)
 
 ### 感谢
 

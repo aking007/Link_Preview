@@ -109,8 +109,7 @@ MIT License - 详见 [LICENSE](LICENSE) 文件
 如果你觉得这个工具对你有帮助，欢迎扫码打赏支持开发者！
 
 ### 支付宝打赏
-
-![支付宝收款码](https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Alipay%20QR%20code%20payment%20receipt%20blue%20background%20Chinese%20style%20with%20green%20energy%20balls%20official%20design&image_size=square)
+<img width="1180" height="1772" alt="7bc3617911e068ed4c956d926303cbf2" src="https://github.com/user-attachments/assets/ca2d4ad1-80b5-4657-9d6d-1e7a71772593" />
 
 打开支付宝「扫一扫」即可支持！支付还能获得蚂蚁森林能量哦~
 

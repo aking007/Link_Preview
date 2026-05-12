@@ -98,21 +98,21 @@ pyinstaller build.spec
 
 MIT License - 详见 [LICENSE](LICENSE) 文件
 
+## 📥 下载
+
+已打包好的 Windows 可执行文件：
+
+- **Link快览.exe** - 主程序（位于 `dist/` 目录）
+
 ## 💝 支持与感谢
-
-如果你觉得这个工具对你有帮助，欢迎通过以下方式支持开发者：
-
-### 支付宝打赏
 
 如果你觉得这个工具对你有帮助，欢迎扫码打赏支持开发者！
 
-![支付宝收款码](https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Alipay%20payment%20QR%20code%20with%20blue%20background%20Chinese%20style%20clean%20design&image_size=square)
+### 支付宝打赏
 
-### 微信打赏
+![支付宝收款码](https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=Alipay%20QR%20code%20payment%20receipt%20blue%20background%20Chinese%20style%20with%20green%20energy%20balls%20official%20design&image_size=square)
 
-微信用户可以扫码支持：
-
-![微信收款码](https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=WeChat%20payment%20QR%20code%20with%20green%20background%20Chinese%20style%20clean%20design&image_size=square)
+打开支付宝「扫一扫」即可支持！支付还能获得蚂蚁森林能量哦~
 
 ### 感谢
 
